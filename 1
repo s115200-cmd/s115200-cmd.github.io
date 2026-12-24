@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>打字遊戲</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "微軟正黑體", sans-serif;
+  background: linear-gradient(135deg, #fce7f3, #ede9fe);
+  color: #59436c;
+  text-align: center;
+}
+
+h1 {
+  padding-top: 20px;
+}
+
+.panel {
+  margin: 15px auto;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+button, select {
+  border: none;
+  border-radius: 20px;
+  padding: 12px 20px;
+  background: #c4b5fd;
+  color: #392b50;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #a78bfa;
+}
+
+#game {
+  width: 90%;
+  max-width: 700px;
+  height: 430px;
+  margin: 15px auto;
+  background: #ffffffcc;
+  border: 3px solid #d8b4fe;
+  border-radius: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.word {
+  position: absolute;
+  top: 0;
+  font-size: 23px;
+  font-weight: bold;
+  color: #a855f7;
+  white-space: nowrap;
+}
+
+#typing {
+  width: 80%;
+  max-width: 400px;
+  padding: 15px;
+  border: 2px solid #c4b5fd;
+  border-radius: 15px;
+  font-size: 20px;
+  outline: none;
+}
+
+#message {
+  font-size: 20px;
+  font-weight: bold;
+  margin: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🌸 打字遊戲 🌸</h1>
+
+<div class="panel">
+  <span>分數：<b id="score">0</b></span>
+  <span>失誤：<b id="miss">0</b> / 3</span>
+  <span>時間：<b id="time">30</b> 秒</span>
+</div>
+
+<div class="panel">
+  <button onclick="changeLanguage()">切換中／英文</button>
+  <button onclick="startGame()">開始遊戲</button>
+</div>
+
+<div id="game"></div>
+
+<input id="typing" placeholder="在這裡輸入單字..." disabled>
+
+<div id="message">按下開始遊戲吧！</div>
+
+<script>
+let score = 0;
+let miss = 0;
+let time = 30;
+let playing = false;
+let language = "en";
+
+let words = [];
+let wordList = {
+  en: [
+    "apple", "happy", "music", "dream",
+    "purple", "flower", "rabbit", "cookie",
+    "school", "friend", "summer", "star"
+  ],
+  zh: [
+    "蘋果", "快樂", "音樂", "夢想",
+    "紫色", "花朵", "兔子", "餅乾",
+    "學校", "朋友", "夏天", "星星"
+  ]
+};
+
+let gameTimer;
+let wordTimer;
+
+const game = document.getElementById("game");
+const typing = document.getElementById("typing");
+
+function changeLanguage() {
+  if (playing) return;
+
+  language = language === "en" ? "zh" : "en";
+
+  typing.placeholder = language === "en"
+    ? "Type the falling word..."
+    : "在這裡輸入單字...";
+    
+  document.getElementById("message").textContent =
+    language === "en" ? "English mode!" : "已切換成繁體中文！";
+}
+
+function startGame() {
+  clearInterval(gameTimer);
+  clearInterval(wordTimer);
+
+  score = 0;
+  miss = 0;
+  time = 30;
+  words = [];
+  playing = true;
+
+  game.innerHTML = "";
+  typing.value = "";
+  typing.disabled = false;
+  typing.focus();
+
+  updateInfo();
+
+  document.getElementById("message").textContent = "開始接住單字！";
+
+  wordTimer = setInterval(createWord, 1800);
+
+  gameTimer = setInterval(() => {
+    time--;
+    updateInfo();
+
+    if (time <= 0) {
+      endGame("時間到！");
+    }
+  }, 1000);
+}
+
+function createWord() {
+  if (!playing) return;
+
+  const list = wordList[language];
+  const word = list[Math.floor(Math.random() * list.length)];
+
+  const element = document.createElement("div");
+  element.className = "word";
+  element.textContent = word;
+
+  const maxLeft = Math.max(0, game.clientWidth - 110);
+  element.style.left = Math.random() * maxLeft + "px";
+  element.style.top = "0px";
+
+  game.appendChild(element);
+
+  const item = {
+    text: word,
+    element: element,
+    y: 0
+  };
+
+  words.push(item);
+}
+
+function updateWords() {
+  if (!playing) return;
+
+  words.forEach(item => {
+    item.y += 1.2;
+    item.element.style.top = item.y + "px";
+
+    if (item.y > game.clientHeight - 35) {
+      item.element.remove();
+      item.missed = true;
+      miss++;
+      updateInfo();
+    }
+  });
+
+  words = words.filter(item => !item.missed);
+
+  if (miss >= 3) {
+    endGame("失誤達到三次，遊戲結束！");
+  }
+}
+
+setInterval(updateWords, 30);
+
+typing.addEventListener("input", () => {
+  if (!playing) return;
+
+  const value = typing.value.trim();
+
+  const index = words.findIndex(item =>
+    item.text.toLowerCase() === value.toLowerCase()
+  );
+
+  if (index !== -1) {
+    words[index].element.remove();
+    words.splice(index, 1);
+
+    score += 10;
+    typing.value = "";
+
+    updateInfo();
+  }
+});
+
+function updateInfo() {
+  document.getElementById("score").textContent = score;
+  document.getElementById("miss").textContent = miss;
+  document.getElementById("time").textContent = time;
+}
+
+function endGame(message) {
+  playing = false;
+
+  clearInterval(gameTimer);
+  clearInterval(wordTimer);
+
+  typing.disabled = true;
+
+  words.forEach(item => item.element.remove());
+  words = [];
+
+  document.getElementById("message").textContent =
+    message + " 最終分數：" + score;
+}
+</script>
+
+</body>
+</html>
